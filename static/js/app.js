@@ -292,12 +292,6 @@ class Animatino {
             element: this.aligner.cropImage(img.element, commonBounds)
         }));
     }
-                });
-            }
-        }
-
-        return result;
-    }
 
     async askUserAboutFailure(filename, index, total) {
         return new Promise((resolve) => {
