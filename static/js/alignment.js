@@ -245,38 +245,84 @@ class ImageAligner {
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = imageData.data;
         
-        let minX = canvas.width;
-        let minY = canvas.height;
-        let maxX = 0;
-        let maxY = 0;
-        let foundContent = false;
+        const width = canvas.width;
+        const height = canvas.height;
         
-        // Scan for clearly visible content (fully opaque + bright pixels)
-        // This filters out warped/interpolated dark borders
-        for (let i = 0; i < data.length; i += 4) {
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            const a = data[i + 3];
-            
-            // Only consider pixels that are:
-            // 1. Fully or nearly opaque (alpha > 240)
-            // 2. Bright enough to be real content (avg RGB > 50)
+        // Helper function to check if pixel is "content" (bright enough)
+        const isContent = (index) => {
+            const r = data[index];
+            const g = data[index + 1];
+            const b = data[index + 2];
+            const a = data[index + 3];
             const brightness = (r + g + b) / 3;
-            if (a > 240 && brightness > 50) {
-                const pixelIndex = i / 4;
-                const y = Math.floor(pixelIndex / canvas.width);
-                const x = pixelIndex % canvas.width;
-                
-                minX = Math.min(minX, x);
-                minY = Math.min(minY, y);
-                maxX = Math.max(maxX, x);
-                maxY = Math.max(maxY, y);
-                foundContent = true;
+            return a > 240 && brightness > 100;
+        };
+        
+        // Scan from edges inward to find content bounds
+        let minY = 0, maxY = height - 1;
+        let minX = 0, maxX = width - 1;
+        
+        // Top edge: scan downward
+        for (let y = 0; y < height; y++) {
+            let rowHasContent = false;
+            for (let x = 0; x < width; x++) {
+                if (isContent((y * width + x) * 4)) {
+                    rowHasContent = true;
+                    break;
+                }
+            }
+            if (rowHasContent) {
+                minY = y;
+                break;
             }
         }
         
-        if (!foundContent) {
+        // Bottom edge: scan upward
+        for (let y = height - 1; y >= 0; y--) {
+            let rowHasContent = false;
+            for (let x = 0; x < width; x++) {
+                if (isContent((y * width + x) * 4)) {
+                    rowHasContent = true;
+                    break;
+                }
+            }
+            if (rowHasContent) {
+                maxY = y;
+                break;
+            }
+        }
+        
+        // Left edge: scan rightward
+        for (let x = 0; x < width; x++) {
+            let colHasContent = false;
+            for (let y = 0; y < height; y++) {
+                if (isContent((y * width + x) * 4)) {
+                    colHasContent = true;
+                    break;
+                }
+            }
+            if (colHasContent) {
+                minX = x;
+                break;
+            }
+        }
+        
+        // Right edge: scan leftward
+        for (let x = width - 1; x >= 0; x--) {
+            let colHasContent = false;
+            for (let y = 0; y < height; y++) {
+                if (isContent((y * width + x) * 4)) {
+                    colHasContent = true;
+                    break;
+                }
+            }
+            if (colHasContent) {
+                maxX = x;
+                break;
+            }
+        }
+        
+        if (minX >= maxX || minY >= maxY) {
             return null;
         }
         
@@ -284,8 +330,8 @@ class ImageAligner {
         const margin = 5;
         minX = Math.max(0, minX - margin);
         minY = Math.max(0, minY - margin);
-        maxX = Math.min(canvas.width - 1, maxX + margin);
-        maxY = Math.min(canvas.height - 1, maxY + margin);
+        maxX = Math.min(width - 1, maxX + margin);
+        maxY = Math.min(height - 1, maxY + margin);
         
         const bounds = {
             x: minX,
@@ -294,7 +340,7 @@ class ImageAligner {
             height: maxY - minY
         };
         
-        console.log(`[Crop] Image bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y}), canvas was ${canvas.width}x${canvas.height}`);
+        console.log(`[Crop] Image bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y}), canvas was ${width}x${height}`);
         
         return bounds;
     }
