@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animatino - Picture to Animation</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎬 Animatino</h1>
+            <p>Turn your pictures into animated videos and GIFs</p>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <h2>Step 1: Upload Images</h2>
+                <div class="upload-area" id="uploadArea">
+                    <p>Drag and drop images here or click to select</p>
+                    <input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.bmp,.tiff" hidden>
+                </div>
+                <div id="fileList" class="file-list"></div>
+            </div>
+
+            <div class="settings-section">
+                <h2>Step 2: Configure Animation</h2>
+                
+                <div class="setting-group">
+                    <label for="outputFormat">Output Format:</label>
+                    <select id="outputFormat">
+                        <option value="gif">GIF (Animated)</option>
+                        <option value="mp4">MP4 (Video)</option>
+                        <option value="webm">WebM (Video)</option>
+                    </select>
+                </div>
+
+                <div class="setting-group">
+                    <label for="fps">Frame Rate (FPS):</label>
+                    <input type="number" id="fps" value="5" min="1" max="60">
+                </div>
+
+                <div class="setting-group">
+                    <label for="loopCount">Loop Behavior:</label>
+                    <select id="loopCount">
+                        <option value="loop">Loop Infinitely</option>
+                        <option value="once">Play Once</option>
+                    </select>
+                </div>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="saveAligned">
+                    <label for="saveAligned">Save aligned images</label>
+                </div>
+
+                <div class="setting-group checkbox">
+                    <input type="checkbox" id="showPreview" checked>
+                    <label for="showPreview">Show preview before download</label>
+                </div>
+            </div>
+
+            <div class="preview-section" id="previewSection" style="display: none;">
+                <h2>Step 3: Preview</h2>
+                <div id="previewContainer"></div>
+            </div>
+
+            <div class="action-section">
+                <button id="generateBtn" class="btn btn-primary">Generate Animation</button>
+                <div id="progressBar" class="progress-bar" style="display: none;">
+                    <div id="progressFill" class="progress-fill"></div>
+                </div>
+                <p id="status" class="status"></p>
+            </div>
+        </main>
+
+        <footer>
+            <p>Animatino - Open source animation creator</p>
+        </footer>
+    </div>
+
+    <!-- Load libraries client-side -->
+    <script async src="https://docs.opencv.org/4.5.0/opencv.js"></script>
+    <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.6/dist/FFmpeg.js"></script>
+    
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
