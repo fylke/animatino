@@ -209,7 +209,7 @@ class Animatino {
         );
 
         // Combine reference with aligned targets, handling failures
-        const result = [{ ...sortedImages[0], element: alignedElements[0] }];
+        let result = [{ ...sortedImages[0], element: alignedElements[0] }];
 
         for (let i = 1; i < alignedElements.length; i++) {
             const alignedElement = alignedElements[i];
