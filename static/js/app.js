@@ -245,12 +245,23 @@ class Animatino {
         // Find the intersection of content bounds from all aligned images
         let commonBounds = null;
 
-        for (const img of images) {
-            // Use the bounds computed from homography if available
+        for (let i = 0; i < images.length; i++) {
+            const img = images[i];
             let bounds = img.element.contentBounds;
             
+            // For the reference image (first one), assume full bounds since it's not warped
+            if (!bounds && i === 0) {
+                bounds = {
+                    x: 0,
+                    y: 0,
+                    width: img.element.width,
+                    height: img.element.height
+                };
+                console.log(`[Crop] Reference image bounds: ${bounds.width}x${bounds.height}`);
+            }
+            
             if (!bounds) {
-                console.warn('No homography bounds available, skipping crop');
+                console.warn('No bounds available for image, skipping crop');
                 continue;
             }
 
