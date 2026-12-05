@@ -11,17 +11,17 @@ class AnimationEncoder {
     }
 
     async checkFFmpegReady() {
-        // Check if FFmpeg global is available
-        if (typeof FFmpeg === 'undefined') {
+        // Check if FFmpeg global is available (exported as FFmpegWASM)
+        if (typeof FFmpegWASM === 'undefined') {
             console.warn('FFmpeg not yet loaded, will retry...');
             setTimeout(() => this.checkFFmpegReady(), 500);
             return;
         }
 
-        const { FFmpeg: FFmpegClass, fetchFile } = FFmpeg;
+        const { FFmpeg: FFmpegClass, fetchFile } = FFmpegWASM;
         
         if (!FFmpegClass || !fetchFile) {
-            console.warn('FFmpeg not yet loaded, will retry...');
+            console.warn('FFmpeg.FFmpeg or fetchFile not available, will retry...');
             setTimeout(() => this.checkFFmpegReady(), 500);
             return;
         }
@@ -29,7 +29,7 @@ class AnimationEncoder {
         this.FFmpeg = FFmpegClass;
         this.fetchFile = fetchFile;
         
-        const ffmpeg = new this.FFmpeg.FFmpeg();
+        const ffmpeg = new this.FFmpeg();
         
         ffmpeg.on('log', ({ type, message }) => {
             if (type === 'error') {
