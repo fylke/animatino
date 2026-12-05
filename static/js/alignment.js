@@ -282,8 +282,7 @@ class ImageAligner {
     }
 
     /**
-     * Find where actual content starts by scanning for non-black pixels
-     * within a margin region. Much more accurate than fixed calculation.
+     * Find where actual content starts by scanning corner regions for black triangles
      */
     findContentStartInWarpedImage(imageElement, minMargin, maxMargin) {
         const canvas = document.createElement('canvas');
@@ -297,7 +296,7 @@ class ImageAligner {
         const width = canvas.width;
         const height = canvas.height;
         
-        // Helper to check if pixel is "black fill" (nearly pure black, fully opaque)
+        // Helper to check if pixel is "black fill" (nearly pure black)
         const isBlackFill = (index) => {
             const r = data[index];
             const g = data[index + 1];
@@ -307,69 +306,79 @@ class ImageAligner {
             return a > 250 && r < 30 && g < 30 && b < 30;
         };
         
-        // Scan inward from edges to find where black fill ends
-        // Top
-        let contentMinY = minMargin;
-        for (let y = minMargin; y < Math.min(maxMargin, height); y++) {
-            let rowHasContent = false;
-            for (let x = 0; x < width; x++) {
-                if (!isBlackFill((y * width + x) * 4)) {
-                    rowHasContent = true;
-                    break;
+        // Scan corners diagonally inward to find where black triangles end
+        // Top-left corner
+        let contentMinX = 0, contentMinY = 0;
+        for (let dist = minMargin; dist < maxMargin; dist++) {
+            let foundContent = false;
+            // Scan along diagonal from top-left
+            for (let i = 0; i <= dist; i++) {
+                const x = i;
+                const y = dist - i;
+                if (x < width && y < height) {
+                    if (!isBlackFill((y * width + x) * 4)) {
+                        foundContent = true;
+                        contentMinX = Math.max(contentMinX, Math.max(x, y));
+                        contentMinY = Math.max(contentMinY, contentMinX);
+                        break;
+                    }
                 }
             }
-            if (rowHasContent) {
-                contentMinY = y;
-                break;
-            }
+            if (foundContent) break;
         }
         
-        // Bottom
-        let contentMaxY = height - minMargin;
-        for (let y = height - 1 - minMargin; y >= Math.max(0, height - maxMargin); y--) {
-            let rowHasContent = false;
-            for (let x = 0; x < width; x++) {
-                if (!isBlackFill((y * width + x) * 4)) {
-                    rowHasContent = true;
-                    break;
+        // Top-right corner
+        let contentMaxX = width;
+        for (let dist = minMargin; dist < maxMargin; dist++) {
+            let foundContent = false;
+            for (let i = 0; i <= dist; i++) {
+                const x = width - 1 - i;
+                const y = dist - i;
+                if (x >= 0 && y < height) {
+                    if (!isBlackFill((y * width + x) * 4)) {
+                        foundContent = true;
+                        contentMaxX = Math.min(contentMaxX, x);
+                        break;
+                    }
                 }
             }
-            if (rowHasContent) {
-                contentMaxY = y;
-                break;
-            }
+            if (foundContent) break;
         }
         
-        // Left
-        let contentMinX = minMargin;
-        for (let x = minMargin; x < Math.min(maxMargin, width); x++) {
-            let colHasContent = false;
-            for (let y = 0; y < height; y++) {
-                if (!isBlackFill((y * width + x) * 4)) {
-                    colHasContent = true;
-                    break;
+        // Bottom-left corner
+        for (let dist = minMargin; dist < maxMargin; dist++) {
+            let foundContent = false;
+            for (let i = 0; i <= dist; i++) {
+                const x = i;
+                const y = height - 1 - (dist - i);
+                if (x < width && y >= 0) {
+                    if (!isBlackFill((y * width + x) * 4)) {
+                        foundContent = true;
+                        contentMinX = Math.max(contentMinX, x);
+                        break;
+                    }
                 }
             }
-            if (colHasContent) {
-                contentMinX = x;
-                break;
-            }
+            if (foundContent) break;
         }
         
-        // Right
-        let contentMaxX = width - minMargin;
-        for (let x = width - 1 - minMargin; x >= Math.max(0, width - maxMargin); x--) {
-            let colHasContent = false;
-            for (let y = 0; y < height; y++) {
-                if (!isBlackFill((y * width + x) * 4)) {
-                    colHasContent = true;
-                    break;
+        // Bottom-right corner
+        let contentMaxY = height;
+        for (let dist = minMargin; dist < maxMargin; dist++) {
+            let foundContent = false;
+            for (let i = 0; i <= dist; i++) {
+                const x = width - 1 - i;
+                const y = height - 1 - (dist - i);
+                if (x >= 0 && y >= 0) {
+                    if (!isBlackFill((y * width + x) * 4)) {
+                        foundContent = true;
+                        contentMaxX = Math.min(contentMaxX, x);
+                        contentMaxY = Math.min(contentMaxY, y);
+                        break;
+                    }
                 }
             }
-            if (colHasContent) {
-                contentMaxX = x;
-                break;
-            }
+            if (foundContent) break;
         }
         
         return {
