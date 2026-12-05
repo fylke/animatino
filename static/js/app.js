@@ -126,6 +126,10 @@ class Animatino {
                 await this.waitForAligner();
             }
 
+            if (!this.aligner.ready) {
+                throw new Error('OpenCV.js failed to load. Check browser console for errors.');
+            }
+
             this.alignedImages = await this.alignImages(sortedImages);
 
             // Show preview if enabled
@@ -134,6 +138,16 @@ class Animatino {
             }
 
             // Generate animation
+            this.setStatus('Initializing encoder...', 'info');
+            if (!this.encoder.ready) {
+                this.setStatus('Waiting for FFmpeg.js to load...', 'info');
+                await this.encoder.waitForReady();
+            }
+
+            if (!this.encoder.ready) {
+                throw new Error('FFmpeg.js failed to load. Check browser console for errors.');
+            }
+
             this.setStatus('Generating animation...', 'info');
             await this.createAnimation();
 
