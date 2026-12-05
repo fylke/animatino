@@ -310,14 +310,17 @@ class ImageAligner {
         const rotation = this.extractRotationFromHomography(homography);
         console.log(`[Crop] Homography rotation: ${rotation.toFixed(2)}°`);
         
-        // The perspective warp creates triangular black regions. 
-        // The larger the rotation/skew, the larger these regions.
-        // Calculate margin based on the amount of rotation
+        // The perspective warp creates triangular black regions at corners.
+        // Calculate the margin needed to remove them based on rotation and image size.
         const rotationRad = Math.abs(rotation) * (Math.PI / 180);
-        const diagonalSize = Math.sqrt(targetWidth * targetWidth + targetHeight * targetHeight);
-        const margin = Math.ceil(diagonalSize * Math.sin(rotationRad) * 0.5);
         
-        console.log(`[Crop] Calculated margin: ${margin}px based on rotation`);
+        // For a rotated rectangle in a fixed frame, the black triangle size is approximately:
+        // margin ≈ max(width, height) * tan(|rotation|/2)
+        // But since we're dealing with both rotation and perspective, use a larger factor
+        const maxDim = Math.max(targetWidth, targetHeight);
+        const margin = Math.ceil(maxDim * Math.tan(rotationRad) * 0.7);
+        
+        console.log(`[Crop] Calculated margin: ${margin}px (maxDim: ${maxDim}, tan factor: ${Math.tan(rotationRad).toFixed(4)})`);
         
         // Apply margin inward from the transformed bounds
         minX = Math.max(0, Math.floor(minX) + margin);
@@ -332,7 +335,7 @@ class ImageAligner {
             height: maxY - minY
         };
         
-        console.log(`[Crop] Homography bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y})`);
+        console.log(`[Crop] Homography bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y}), raw was (${Math.floor(minX - margin)}, ${Math.floor(minY - margin)}) to (${Math.ceil(maxX + margin)}, ${Math.ceil(maxY + margin)})`);
         
         return bounds;
     }
