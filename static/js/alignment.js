@@ -115,8 +115,9 @@ class ImageAligner {
             return null;
         }
 
-        const srcPoints = cv.matFromArray(points1.length, 1, cv.CV_32F, points1.flat());
-        const dstPoints = cv.matFromArray(points2.length, 1, cv.CV_32F, points2.flat());
+        // Points are [x, y] pairs, so matrix should have 2 columns
+        const srcPoints = cv.matFromArray(points1.length, 2, cv.CV_32F, points1.flat());
+        const dstPoints = cv.matFromArray(points2.length, 2, cv.CV_32F, points2.flat());
 
         const h = cv.findHomography(srcPoints, dstPoints, cv.RANSAC, 5.0);
 
