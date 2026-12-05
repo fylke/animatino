@@ -1,27 +1,65 @@
 /**
- * Animation encoder using ffmpeg.js
+ * Animation encoder using FFmpeg.js with proper WASM configuration
  * Generates MP4, GIF, and WebM from image sequences
- * 
- * NOTE: FFmpeg.js WASM loading is complex and requires careful CDN/path setup.
- * For now, using stub implementation. Full implementation coming soon.
  */
 
 class AnimationEncoder {
     constructor() {
         this.ready = false;
         this.ffmpeg = null;
+        this.FFmpegLib = null;
         this.checkFFmpegReady();
     }
 
     async checkFFmpegReady() {
-        // FFmpeg.js requires complex WASM setup with proper path resolution
-        // For testing, mark as ready after short delay
-        // TODO: Properly configure FFmpeg.js WASM loading
-        console.log('AnimationEncoder: Using stub implementation for alignment testing');
-        setTimeout(() => {
+        // Check if FFmpegWASM is available
+        if (typeof FFmpegWASM === 'undefined') {
+            console.warn('[Encoder] FFmpegWASM not yet available, retrying...');
+            setTimeout(() => this.checkFFmpegReady(), 500);
+            return;
+        }
+
+        try {
+            const { FFmpeg, fetchFile } = FFmpegWASM;
+            
+            if (!FFmpeg) {
+                console.warn('[Encoder] FFmpegWASM.FFmpeg not available');
+                setTimeout(() => this.checkFFmpegReady(), 500);
+                return;
+            }
+
+            this.FFmpegLib = FFmpeg;
+            this.fetchFile = fetchFile;
+
+            // Create FFmpeg instance with proper configuration
+            const ffmpeg = new FFmpeg({
+                log: true,
+                logger: ({ message }) => console.log('[FFmpeg]', message),
+            });
+
+            // Set up event handlers
+            ffmpeg.on('log', ({ type, message }) => {
+                console.log(`[FFmpeg-${type}]`, message);
+            });
+
+            ffmpeg.on('progress', ({ time, ratio }) => {
+                console.log(`[FFmpeg] Progress: ${(ratio * 100).toFixed(2)}%`);
+            });
+
+            console.log('[Encoder] Loading FFmpeg WASM...');
+            await ffmpeg.load({
+                coreURL: '/static/lib/ffmpeg-core.wasm'
+            });
+
+            this.ffmpeg = ffmpeg;
             this.ready = true;
-            console.log('AnimationEncoder ready (stub)');
-        }, 500);
+            console.log('[Encoder] FFmpeg ready!');
+
+        } catch (error) {
+            console.error('[Encoder] Failed to load FFmpeg:', error);
+            // Retry after delay
+            setTimeout(() => this.checkFFmpegReady(), 1000);
+        }
     }
 
     /**
@@ -41,7 +79,7 @@ class AnimationEncoder {
     }
 
     /**
-     * Convert image element to canvas then to blob
+     * Convert image element to blob
      */
     async imageToBlob(imageElement) {
         return new Promise((resolve, reject) => {
@@ -56,24 +94,152 @@ class AnimationEncoder {
     }
 
     /**
-     * Create GIF animation (stub)
+     * Create GIF animation
      */
     async createGIF(images, fps = 5, loop = true) {
-        throw new Error('FFmpeg not yet fully configured. GIF export coming soon.');
+        await this.waitForReady();
+
+        if (images.length === 0) {
+            throw new Error('No images provided');
+        }
+
+        try {
+            const ff = this.ffmpeg;
+            
+            // Write images to virtual filesystem
+            console.log('[Encoder] Writing images to virtual filesystem...');
+            for (let i = 0; i < images.length; i++) {
+                const data = new Uint8Array(await images[i].arrayBuffer());
+                const filename = `img_${String(i).padStart(4, '0')}.png`;
+                await ff.writeFile(filename, data);
+                console.log(`[Encoder] Wrote ${filename}`);
+            }
+
+            // Create GIF with ffmpeg
+            console.log('[Encoder] Generating GIF...');
+            await ff.exec([
+                '-framerate', fps.toString(),
+                '-i', 'img_%04d.png',
+                '-loop', loop ? '0' : '-1',
+                '-y',
+                'output.gif'
+            ]);
+
+            // Read output
+            const data = await ff.readFile('output.gif');
+            
+            // Cleanup
+            console.log('[Encoder] Cleaning up temporary files...');
+            for (let i = 0; i < images.length; i++) {
+                const filename = `img_${String(i).padStart(4, '0')}.png`;
+                await ff.deleteFile(filename);
+            }
+            await ff.deleteFile('output.gif');
+
+            return new Blob([data.buffer], { type: 'image/gif' });
+
+        } catch (error) {
+            console.error('[Encoder] GIF creation failed:', error);
+            throw error;
+        }
     }
 
     /**
-     * Create MP4 animation (stub)
+     * Create MP4 animation
      */
     async createMP4(images, fps = 30, loop = true) {
-        throw new Error('FFmpeg not yet fully configured. MP4 export coming soon.');
+        await this.waitForReady();
+
+        if (images.length === 0) {
+            throw new Error('No images provided');
+        }
+
+        try {
+            const ff = this.ffmpeg;
+            
+            console.log('[Encoder] Writing images to virtual filesystem...');
+            for (let i = 0; i < images.length; i++) {
+                const data = new Uint8Array(await images[i].arrayBuffer());
+                const filename = `img_${String(i).padStart(4, '0')}.png`;
+                await ff.writeFile(filename, data);
+            }
+
+            console.log('[Encoder] Generating MP4...');
+            await ff.exec([
+                '-framerate', fps.toString(),
+                '-i', 'img_%04d.png',
+                '-c:v', 'libx264',
+                '-preset', 'medium',
+                '-crf', '23',
+                '-pix_fmt', 'yuv420p',
+                '-y',
+                'output.mp4'
+            ]);
+
+            const data = await ff.readFile('output.mp4');
+            
+            console.log('[Encoder] Cleaning up...');
+            for (let i = 0; i < images.length; i++) {
+                const filename = `img_${String(i).padStart(4, '0')}.png`;
+                await ff.deleteFile(filename);
+            }
+            await ff.deleteFile('output.mp4');
+
+            return new Blob([data.buffer], { type: 'video/mp4' });
+
+        } catch (error) {
+            console.error('[Encoder] MP4 creation failed:', error);
+            throw error;
+        }
     }
 
     /**
-     * Create WebM animation (stub)
+     * Create WebM animation
      */
     async createWebM(images, fps = 30, loop = true) {
-        throw new Error('FFmpeg not yet fully configured. WebM export coming soon.');
+        await this.waitForReady();
+
+        if (images.length === 0) {
+            throw new Error('No images provided');
+        }
+
+        try {
+            const ff = this.ffmpeg;
+            
+            console.log('[Encoder] Writing images to virtual filesystem...');
+            for (let i = 0; i < images.length; i++) {
+                const data = new Uint8Array(await images[i].arrayBuffer());
+                const filename = `img_${String(i).padStart(4, '0')}.png`;
+                await ff.writeFile(filename, data);
+            }
+
+            console.log('[Encoder] Generating WebM...');
+            await ff.exec([
+                '-framerate', fps.toString(),
+                '-i', 'img_%04d.png',
+                '-c:v', 'libvpx-vp9',
+                '-crf', '32',
+                '-b:v', '0',
+                '-pix_fmt', 'yuv420p',
+                '-y',
+                'output.webm'
+            ]);
+
+            const data = await ff.readFile('output.webm');
+            
+            console.log('[Encoder] Cleaning up...');
+            for (let i = 0; i < images.length; i++) {
+                const filename = `img_${String(i).padStart(4, '0')}.png`;
+                await ff.deleteFile(filename);
+            }
+            await ff.deleteFile('output.webm');
+
+            return new Blob([data.buffer], { type: 'video/webm' });
+
+        } catch (error) {
+            console.error('[Encoder] WebM creation failed:', error);
+            throw error;
+        }
     }
 
     /**
