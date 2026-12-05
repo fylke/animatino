@@ -244,8 +244,33 @@ class ImageAligner {
     }
 
     /**
+     * Extract rotation angle from homography matrix
+     * Returns rotation in degrees
+     */
+    extractRotationFromHomography(homography) {
+        // Get the homography matrix data
+        const h = homography.data64F || homography.data32F;
+        
+        // For a homography matrix:
+        // | h00  h01  h02 |
+        // | h10  h11  h12 |
+        // | h20  h21  h22 |
+        
+        // Extract the rotation part (approximate for small rotations)
+        const h00 = h[0];
+        const h01 = h[1];
+        const h10 = h[3];
+        const h11 = h[4];
+        
+        // Approximate rotation angle from the affine part
+        const angle = Math.atan2(h01, h00) * (180 / Math.PI);
+        
+        return angle;
+    }
+
+    /**
      * Compute content bounds based on homography transformation
-     * Maps the corners of the target image through the warping to find valid content area
+     * Uses corner transformation to find valid content area
      */
     computeContentBoundsFromHomography(homography, targetWidth, targetHeight, refWidth, refHeight) {
         // Get the 4 corners of the target image
@@ -265,7 +290,7 @@ class ImageAligner {
         
         const transformedCorners = dstCorners.data32F;
         
-        // Find bounding box of transformed corners
+        // Find the actual bounds of transformed content
         let minX = refWidth, minY = refHeight;
         let maxX = 0, maxY = 0;
         
@@ -281,11 +306,24 @@ class ImageAligner {
         srcCorners.delete();
         dstCorners.delete();
         
-        // Clamp to valid image bounds
-        minX = Math.max(0, Math.floor(minX));
-        minY = Math.max(0, Math.floor(minY));
-        maxX = Math.min(refWidth, Math.ceil(maxX));
-        maxY = Math.min(refHeight, Math.ceil(maxY));
+        // Extract rotation angle to understand the warp severity
+        const rotation = this.extractRotationFromHomography(homography);
+        console.log(`[Crop] Homography rotation: ${rotation.toFixed(2)}°`);
+        
+        // The perspective warp creates triangular black regions. 
+        // The larger the rotation/skew, the larger these regions.
+        // Calculate margin based on the amount of rotation
+        const rotationRad = Math.abs(rotation) * (Math.PI / 180);
+        const diagonalSize = Math.sqrt(targetWidth * targetWidth + targetHeight * targetHeight);
+        const margin = Math.ceil(diagonalSize * Math.sin(rotationRad) * 0.5);
+        
+        console.log(`[Crop] Calculated margin: ${margin}px based on rotation`);
+        
+        // Apply margin inward from the transformed bounds
+        minX = Math.max(0, Math.floor(minX) + margin);
+        minY = Math.max(0, Math.floor(minY) + margin);
+        maxX = Math.min(refWidth, Math.ceil(maxX) - margin);
+        maxY = Math.min(refHeight, Math.ceil(maxY) - margin);
         
         const bounds = {
             x: minX,
