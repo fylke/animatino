@@ -15,31 +15,31 @@ A tool that transforms a series of pictures into animated videos and GIFs. Featu
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    Browser (Client)                     │
-│                                                         │
+┌────────────────────────────────────────────────────────┐
+│                    Browser (Client)                    │
+│                                                        │
 │  ┌──────────────┐    ┌──────────────┐  ┌────────────┐  │
 │  │   Upload     │    │  Alignment   │  │  Animation │  │
 │  │   Images     │───▶│  (OpenCV.js) │─▶│ (ffmpeg.js)│  │
 │  └──────────────┘    └──────────────┘  └────────────┘  │
-│          │                   │                 │         │
-│          └───────────────────┴─────────────────┘         │
-│                        │                                 │
-└────────────────────────┼─────────────────────────────────┘
-                         │
-                         ▼
-                   ┌──────────────┐
-                   │   Download   │
-                   │   Animation  │
-                   └──────────────┘
+│          │                   │                 │       │
+│          └───────────────────┴─────────────────┘       │
+│                         │                              │
+└─────────────────────────┼──────────────────────────────┘
+                          │
+                          ▼
+                    ┌─────────────┐
+                    │  Download   │
+                    │  Animation  │
+                    └─────────────┘
 
-┌─────────────────────────────────────┐
-│      Flask Backend (Minimal)        │
-│                                     │
-│  - Serve static files               │
-│  - Handle image uploads             │
-│  - Basic logging                    │
-└─────────────────────────────────────┘
+┌───────────────────────────────────┐
+│      Flask Backend (Minimal)      │
+│                                   │
+│  - Serve static files             │
+│  - Handle image uploads           │
+│  - Basic logging                  │
+└───────────────────────────────────┘
 ```
 
 ## Installation
@@ -201,25 +201,4 @@ Try processing fewer images at once, or use lower resolution images.
 
 ## License
 
-See LICENSE file
-
-## Contributing
-
-Contributions welcome! Areas of interest:
-- Performance optimizations for alignment
-- Additional video formats
-- Mobile UI improvements
-- WebAssembly optimization
-
-## Roadmap
-
-- [ ] EXIF date extraction for better image ordering
-- [ ] Batch processing of multiple sequences
-- [ ] GPU-accelerated alignment (WebGL)
-- [ ] Motion interpolation for slow-motion effects
-- [ ] Desktop app (Electron)
-- [ ] CLI tool
-
----
-
-Made with ❤️ for animation creators
+MIT license
