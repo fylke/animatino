@@ -283,32 +283,38 @@ class ImageAligner {
         maxX = Math.min(canvas.width - 1, maxX + margin);
         maxY = Math.min(canvas.height - 1, maxY + margin);
         
-        return {
+        const bounds = {
             x: minX,
             y: minY,
             width: maxX - minX,
             height: maxY - minY
         };
+        
+        console.log(`[Crop] Image bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y}), canvas was ${canvas.width}x${canvas.height}`);
+        
+        return bounds;
     }
 
     /**
      * Crop image to specified bounds
      */
     cropImage(imageElement, bounds) {
-        const canvas = document.createElement('canvas');
-        canvas.width = bounds.width;
-        canvas.height = bounds.height;
-        const ctx = canvas.getContext('2d');
-        
-        ctx.drawImage(
-            imageElement,
-            bounds.x, bounds.y, bounds.width, bounds.height,
-            0, 0, bounds.width, bounds.height
-        );
-        
-        const croppedImage = new Image();
-        croppedImage.src = canvas.toDataURL();
-        return croppedImage;
+        return new Promise((resolve) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = bounds.width;
+            canvas.height = bounds.height;
+            const ctx = canvas.getContext('2d');
+            
+            ctx.drawImage(
+                imageElement,
+                bounds.x, bounds.y, bounds.width, bounds.height,
+                0, 0, bounds.width, bounds.height
+            );
+            
+            const croppedImage = new Image();
+            croppedImage.onload = () => resolve(croppedImage);
+            croppedImage.src = canvas.toDataURL();
+        });
     }
 
     /**

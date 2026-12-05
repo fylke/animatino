@@ -287,10 +287,15 @@ class Animatino {
         console.log(`[Crop] Common bounds: ${commonBounds.width}x${commonBounds.height} at (${commonBounds.x}, ${commonBounds.y})`);
 
         // Crop all images to the common bounds
-        return images.map(img => ({
-            ...img,
-            element: this.aligner.cropImage(img.element, commonBounds)
-        }));
+        const croppedImages = [];
+        for (const img of images) {
+            const croppedElement = await this.aligner.cropImage(img.element, commonBounds);
+            croppedImages.push({
+                ...img,
+                element: croppedElement
+            });
+        }
+        return croppedImages;
     }
 
     async askUserAboutFailure(filename, index, total) {
