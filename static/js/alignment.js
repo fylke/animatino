@@ -248,78 +248,93 @@ class ImageAligner {
         const width = canvas.width;
         const height = canvas.height;
         
-        // Helper function to check if pixel is "content" (bright enough)
-        // Very aggressive: only very bright pixels count
+        // Helper function to check if pixel is "content" 
+        // Look for pixels that are NOT black/near-black
         const isContent = (index) => {
             const r = data[index];
             const g = data[index + 1];
             const b = data[index + 2];
             const a = data[index + 3];
+            
+            // Skip transparent pixels
+            if (a < 200) return false;
+            
+            // Check if pixel is significantly different from black
+            // A pure black border will have R=G=B=0 (or very close)
+            // Real content will have variation
             const brightness = (r + g + b) / 3;
-            // Must be fully opaque AND very bright (200+)
-            return a > 250 && brightness > 200;
+            const variation = Math.abs(r - g) + Math.abs(g - b) + Math.abs(r - b);
+            
+            // Pixel is content if it's bright enough OR has color variation
+            return brightness > 30 || variation > 20;
         };
         
-        // Helper to check if a row/column is predominantly border (mostly dark/transparent)
-        const isBorderRow = (y) => {
-            let contentPixels = 0;
+        // Scan from edges inward to find content bounds
+        let minY = 0, maxY = height - 1;
+        let minX = 0, maxX = width - 1;
+        
+        // Top edge: scan downward
+        for (let y = 0; y < height; y++) {
+            let rowHasContent = false;
             for (let x = 0; x < width; x++) {
                 if (isContent((y * width + x) * 4)) {
-                    contentPixels++;
+                    rowHasContent = true;
+                    break;
                 }
             }
-            // If less than 50% of row is content, it's a border
-            return contentPixels < width * 0.5;
-        };
-        
-        const isBorderCol = (x) => {
-            let contentPixels = 0;
-            for (let y = 0; y < height; y++) {
-                if (isContent((y * width + x) * 4)) {
-                    contentPixels++;
-                }
-            }
-            // If less than 50% of column is content, it's a border
-            return contentPixels < height * 0.5;
-        };
-        
-        // Find first non-border row from top
-        let minY = 0;
-        for (let y = 0; y < height; y++) {
-            if (!isBorderRow(y)) {
+            if (rowHasContent) {
                 minY = y;
                 break;
             }
         }
         
-        // Find first non-border row from bottom
-        let maxY = height - 1;
+        // Bottom edge: scan upward
         for (let y = height - 1; y >= 0; y--) {
-            if (!isBorderRow(y)) {
+            let rowHasContent = false;
+            for (let x = 0; x < width; x++) {
+                if (isContent((y * width + x) * 4)) {
+                    rowHasContent = true;
+                    break;
+                }
+            }
+            if (rowHasContent) {
                 maxY = y;
                 break;
             }
         }
         
-        // Find first non-border column from left
-        let minX = 0;
+        // Left edge: scan rightward
         for (let x = 0; x < width; x++) {
-            if (!isBorderCol(x)) {
+            let colHasContent = false;
+            for (let y = 0; y < height; y++) {
+                if (isContent((y * width + x) * 4)) {
+                    colHasContent = true;
+                    break;
+                }
+            }
+            if (colHasContent) {
                 minX = x;
                 break;
             }
         }
         
-        // Find first non-border column from right
-        let maxX = width - 1;
+        // Right edge: scan leftward
         for (let x = width - 1; x >= 0; x--) {
-            if (!isBorderCol(x)) {
+            let colHasContent = false;
+            for (let y = 0; y < height; y++) {
+                if (isContent((y * width + x) * 4)) {
+                    colHasContent = true;
+                    break;
+                }
+            }
+            if (colHasContent) {
                 maxX = x;
                 break;
             }
         }
         
         if (minX >= maxX || minY >= maxY) {
+            console.log('[Crop] No content bounds found, keeping original');
             return null;
         }
         
