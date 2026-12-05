@@ -232,6 +232,86 @@ class ImageAligner {
     }
 
     /**
+     * Find the largest bounding rectangle without black borders
+     * Returns { x, y, width, height } or null if no valid content
+     */
+    findLargestContentBounds(imageElement) {
+        const canvas = document.createElement('canvas');
+        canvas.width = imageElement.width;
+        canvas.height = imageElement.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(imageElement, 0, 0);
+        
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        
+        let minX = canvas.width;
+        let minY = canvas.height;
+        let maxX = 0;
+        let maxY = 0;
+        let foundContent = false;
+        
+        // Scan for non-black pixels (alpha > 0 and not pure black)
+        for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            const a = data[i + 3];
+            
+            // Consider pixel as content if alpha > 10 and not very dark
+            if (a > 10 && (r > 5 || g > 5 || b > 5)) {
+                const pixelIndex = i / 4;
+                const y = Math.floor(pixelIndex / canvas.width);
+                const x = pixelIndex % canvas.width;
+                
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+                foundContent = true;
+            }
+        }
+        
+        if (!foundContent) {
+            return null;
+        }
+        
+        // Add small margin and ensure bounds are valid
+        const margin = 5;
+        minX = Math.max(0, minX - margin);
+        minY = Math.max(0, minY - margin);
+        maxX = Math.min(canvas.width - 1, maxX + margin);
+        maxY = Math.min(canvas.height - 1, maxY + margin);
+        
+        return {
+            x: minX,
+            y: minY,
+            width: maxX - minX,
+            height: maxY - minY
+        };
+    }
+
+    /**
+     * Crop image to specified bounds
+     */
+    cropImage(imageElement, bounds) {
+        const canvas = document.createElement('canvas');
+        canvas.width = bounds.width;
+        canvas.height = bounds.height;
+        const ctx = canvas.getContext('2d');
+        
+        ctx.drawImage(
+            imageElement,
+            bounds.x, bounds.y, bounds.width, bounds.height,
+            0, 0, bounds.width, bounds.height
+        );
+        
+        const croppedImage = new Image();
+        croppedImage.src = canvas.toDataURL();
+        return croppedImage;
+    }
+
+    /**
      * Batch align multiple images to a reference
      * Returns array of aligned images
      */

@@ -232,6 +232,70 @@ class Animatino {
             }
         }
 
+        // Crop to content if enabled
+        if (document.getElementById('cropToContent').checked) {
+            this.setStatus('Cropping to content...', 'info');
+            result = await this.cropToLargestBounds(result);
+        }
+
+        return result;
+    }
+
+    async cropToLargestBounds(images) {
+        // Find the largest bounding box that contains content in all images
+        let commonBounds = null;
+
+        for (const img of images) {
+            const bounds = this.aligner.findLargestContentBounds(img.element);
+            
+            if (bounds === null) {
+                console.warn('Image has no content, skipping crop calculation');
+                continue;
+            }
+
+            if (commonBounds === null) {
+                commonBounds = bounds;
+            } else {
+                // Find intersection of bounds
+                const x1 = Math.max(commonBounds.x, bounds.x);
+                const y1 = Math.max(commonBounds.y, bounds.y);
+                const x2 = Math.min(
+                    commonBounds.x + commonBounds.width,
+                    bounds.x + bounds.width
+                );
+                const y2 = Math.min(
+                    commonBounds.y + commonBounds.height,
+                    bounds.y + bounds.height
+                );
+
+                if (x2 > x1 && y2 > y1) {
+                    commonBounds = {
+                        x: x1,
+                        y: y1,
+                        width: x2 - x1,
+                        height: y2 - y1
+                    };
+                }
+            }
+        }
+
+        if (commonBounds === null || commonBounds.width <= 0 || commonBounds.height <= 0) {
+            console.warn('No common bounds found, skipping crop');
+            return images;
+        }
+
+        console.log(`[Crop] Common bounds: ${commonBounds.width}x${commonBounds.height} at (${commonBounds.x}, ${commonBounds.y})`);
+
+        // Crop all images to the common bounds
+        return images.map(img => ({
+            ...img,
+            element: this.aligner.cropImage(img.element, commonBounds)
+        }));
+    }
+                });
+            }
+        }
+
         return result;
     }
 
