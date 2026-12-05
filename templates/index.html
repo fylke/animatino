@@ -80,14 +80,14 @@
 
     <!-- Load libraries client-side -->
     <script async src="https://docs.opencv.org/4.5.0/opencv.js" onload="window.opencv_ready = true"></script>
-    <script async src="{{ url_for('static', filename='lib/ffmpeg.js') }}" onload="window.ffmpeg_ready = true; console.log('FFmpeg loaded, FFmpegWASM:', typeof FFmpegWASM)"></script>
+    <script async src="{{ url_for('static', filename='lib/gif.js') }}" onload="window.gif_ready = true"></script>
     
     <script src="{{ url_for('static', filename='js/alignment.js') }}"></script>
     <script src="{{ url_for('static', filename='js/encoder.js') }}"></script>
     <script>
         // Wait for libraries to load before initializing app
         function initializeApp() {
-            if (!window.opencv_ready || !window.ffmpeg_ready) {
+            if (!window.opencv_ready || !window.gif_ready) {
                 setTimeout(initializeApp, 100);
                 return;
             }
