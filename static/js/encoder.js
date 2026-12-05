@@ -18,16 +18,16 @@ class AnimationEncoder {
             return;
         }
 
-        const { FFmpeg: FFmpegClass, fetchFile } = FFmpegWASM;
+        const FFmpegClass = FFmpegWASM.FFmpeg;
         
-        if (!FFmpegClass || !fetchFile) {
-            console.warn('FFmpeg.FFmpeg or fetchFile not available, will retry...');
+        if (!FFmpegClass) {
+            console.warn('FFmpegWASM.FFmpeg not available, will retry...');
+            console.log('FFmpegWASM contents:', Object.keys(FFmpegWASM));
             setTimeout(() => this.checkFFmpegReady(), 500);
             return;
         }
 
         this.FFmpeg = FFmpegClass;
-        this.fetchFile = fetchFile;
         
         const ffmpeg = new this.FFmpeg();
         
