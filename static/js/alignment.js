@@ -251,15 +251,19 @@ class ImageAligner {
         let maxY = 0;
         let foundContent = false;
         
-        // Scan for non-black pixels (alpha > 0 and not pure black)
+        // Scan for clearly visible content (fully opaque + bright pixels)
+        // This filters out warped/interpolated dark borders
         for (let i = 0; i < data.length; i += 4) {
             const r = data[i];
             const g = data[i + 1];
             const b = data[i + 2];
             const a = data[i + 3];
             
-            // Consider pixel as content if alpha > 10 and not very dark
-            if (a > 10 && (r > 5 || g > 5 || b > 5)) {
+            // Only consider pixels that are:
+            // 1. Fully or nearly opaque (alpha > 240)
+            // 2. Bright enough to be real content (avg RGB > 50)
+            const brightness = (r + g + b) / 3;
+            if (a > 240 && brightness > 50) {
                 const pixelIndex = i / 4;
                 const y = Math.floor(pixelIndex / canvas.width);
                 const x = pixelIndex % canvas.width;
