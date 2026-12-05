@@ -7,6 +7,7 @@ class Animatino {
     constructor() {
         this.files = [];
         this.alignedImages = [];
+        this.aligner = new ImageAligner();
         this.setupEventListeners();
     }
 
@@ -118,8 +119,13 @@ class Animatino {
 
             this.setStatus('Processing alignment...', 'info');
 
-            // Align images (placeholder - actual alignment will use OpenCV.js)
-            this.alignedImages = sortedImages;
+            // Align images using OpenCV.js
+            if (!this.aligner.ready) {
+                this.setStatus('Waiting for OpenCV.js to load...', 'info');
+                await this.waitForAligner();
+            }
+
+            this.alignedImages = await this.alignImages(sortedImages);
 
             // Show preview if enabled
             if (document.getElementById('showPreview').checked) {
@@ -156,6 +162,108 @@ class Animatino {
         // TODO: Extract EXIF date taken, fallback to filename sort
         // For now, sort by filename
         return images.sort((a, b) => a.file.name.localeCompare(b.file.name));
+    }
+
+    async waitForAligner() {
+        return new Promise((resolve) => {
+            const checkReady = () => {
+                if (this.aligner.ready) {
+                    resolve();
+                } else {
+                    setTimeout(checkReady, 100);
+                }
+            };
+            checkReady();
+        });
+    }
+
+    async alignImages(sortedImages) {
+        if (sortedImages.length === 0) {
+            return [];
+        }
+
+        const referenceElement = sortedImages[0].element;
+        const targetElements = sortedImages.slice(1).map(img => img.element);
+
+        const alignedElements = await this.aligner.alignMultiple(
+            referenceElement,
+            targetElements,
+            (current, total) => {
+                this.setStatus(`Aligning images... ${current}/${total}`, 'info');
+            }
+        );
+
+        // Combine reference with aligned targets, handling failures
+        const result = [{ ...sortedImages[0], element: alignedElements[0] }];
+
+        for (let i = 1; i < alignedElements.length; i++) {
+            const alignedElement = alignedElements[i];
+
+            if (alignedElement === null) {
+                // Alignment failed - ask user what to do
+                const userChoice = await this.askUserAboutFailure(sortedImages[i].file.name, i, sortedImages.length);
+
+                if (userChoice === 'skip') {
+                    continue; // Skip this image
+                } else if (userChoice === 'use-unaligned') {
+                    result.push(sortedImages[i]); // Use original unaligned
+                }
+            } else {
+                result.push({
+                    ...sortedImages[i],
+                    element: alignedElement,
+                    aligned: true
+                });
+            }
+        }
+
+        return result;
+    }
+
+    async askUserAboutFailure(filename, index, total) {
+        return new Promise((resolve) => {
+            const message = `Alignment failed for "${filename}" (${index}/${total})\n\nWhat would you like to do?\n\n- Skip: Remove from animation\n- Use Unaligned: Keep original image`;
+            
+            // Show custom dialog
+            const dialogHtml = `
+                <div class="alignment-dialog" style="display: none;">
+                    <div class="dialog-content">
+                        <h3>Alignment Failed</h3>
+                        <p>Could not align: <strong>${filename}</strong></p>
+                        <p>What would you like to do?</p>
+                        <div class="dialog-buttons">
+                            <button class="btn btn-secondary" onclick="window.alignmentDialogChoice = 'skip'; document.querySelector('.alignment-dialog').style.display = 'none';">Skip Image</button>
+                            <button class="btn btn-primary" onclick="window.alignmentDialogChoice = 'use-unaligned'; document.querySelector('.alignment-dialog').style.display = 'none';">Use Unaligned</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Insert dialog if not already present
+            if (!document.querySelector('.alignment-dialog')) {
+                const container = document.body;
+                const temp = document.createElement('div');
+                temp.innerHTML = dialogHtml;
+                container.appendChild(temp.firstElementChild);
+            }
+
+            // Show and wait for choice
+            const dialog = document.querySelector('.alignment-dialog');
+            dialog.style.display = 'block';
+
+            const checkChoice = () => {
+                if (window.alignmentDialogChoice) {
+                    const choice = window.alignmentDialogChoice;
+                    window.alignmentDialogChoice = null;
+                    dialog.style.display = 'none';
+                    resolve(choice);
+                } else {
+                    setTimeout(checkChoice, 100);
+                }
+            };
+
+            checkChoice();
+        });
     }
 
     async showPreview() {
