@@ -56,6 +56,65 @@ class TestAlignmentJS(unittest.TestCase):
                          "app.js should call alignMultiple")
 
 
+class TestEncoderJS(unittest.TestCase):
+    """Test that encoder.js module exists and is properly structured"""
+
+    def test_encoder_js_exists(self):
+        """Test that encoder.js exists"""
+        self.assertTrue(os.path.exists('static/js/encoder.js'), "encoder.js should exist")
+
+    def test_encoder_js_has_animation_encoder_class(self):
+        """Test that AnimationEncoder class is defined"""
+        with open('static/js/encoder.js', 'r') as f:
+            content = f.read()
+            self.assertIn('class AnimationEncoder', content, "AnimationEncoder class should be defined")
+
+    def test_encoder_js_has_create_mp4_method(self):
+        """Test that createMP4 method exists"""
+        with open('static/js/encoder.js', 'r') as f:
+            content = f.read()
+            self.assertIn('async createMP4', content, "createMP4 method should be defined")
+
+    def test_encoder_js_has_create_gif_method(self):
+        """Test that createGIF method exists"""
+        with open('static/js/encoder.js', 'r') as f:
+            content = f.read()
+            self.assertIn('async createGIF', content, "createGIF method should be defined")
+
+    def test_encoder_js_has_create_webm_method(self):
+        """Test that createWebM method exists"""
+        with open('static/js/encoder.js', 'r') as f:
+            content = f.read()
+            self.assertIn('async createWebM', content, "createWebM method should be defined")
+
+    def test_encoder_js_has_generate_animation_method(self):
+        """Test that generateAnimation method exists"""
+        with open('static/js/encoder.js', 'r') as f:
+            content = f.read()
+            self.assertIn('async generateAnimation', content, "generateAnimation method should be defined")
+
+    def test_encoder_js_uses_ffmpeg(self):
+        """Test that encoder.js uses FFmpeg.js"""
+        with open('static/js/encoder.js', 'r') as f:
+            content = f.read()
+            self.assertIn('FFmpeg', content, "Should use FFmpeg library")
+            self.assertIn('fetchFile', content, "Should use fetchFile")
+
+    def test_app_js_uses_encoder(self):
+        """Test that app.js instantiates the AnimationEncoder"""
+        with open('static/js/app.js', 'r') as f:
+            content = f.read()
+            self.assertIn('this.encoder = new AnimationEncoder()', content, 
+                         "app.js should create AnimationEncoder instance")
+
+    def test_app_js_calls_generate_animation(self):
+        """Test that app.js calls generateAnimation"""
+        with open('static/js/app.js', 'r') as f:
+            content = f.read()
+            self.assertIn('this.encoder.generateAnimation', content,
+                         "app.js should call generateAnimation")
+
+
 class TestAppStructure(unittest.TestCase):
     """Test overall application structure"""
 
@@ -92,6 +151,12 @@ class TestAppStructure(unittest.TestCase):
             content = f.read()
             self.assertIn('alignment.js', content, "HTML should load alignment.js")
 
+    def test_html_loads_encoder_js(self):
+        """Test that HTML includes encoder.js script"""
+        with open('templates/index.html', 'r') as f:
+            content = f.read()
+            self.assertIn('encoder.js', content, "HTML should load encoder.js")
+
     def test_html_loads_app_js(self):
         """Test that HTML includes app.js script"""
         with open('templates/index.html', 'r') as f:
@@ -113,6 +178,7 @@ class TestAppStructure(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
 
     """Test that alignment.js module exists and is properly structured"""
 

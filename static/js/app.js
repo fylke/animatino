@@ -8,6 +8,7 @@ class Animatino {
         this.files = [];
         this.alignedImages = [];
         this.aligner = new ImageAligner();
+        this.encoder = new AnimationEncoder();
         this.setupEventListeners();
     }
 
@@ -288,26 +289,52 @@ class Animatino {
         const saveAligned = document.getElementById('saveAligned').checked;
 
         try {
-            if (format === 'gif') {
-                await this.createGIF(fps, loop);
-            } else if (format === 'mp4' || format === 'webm') {
-                await this.createVideo(format, fps, loop);
-            }
+            this.setStatus(`Generating ${format.toUpperCase()}...`, 'info');
+            
+            // Extract image elements from aligned images
+            const imageElements = this.alignedImages.map(img => img.element);
+
+            // Generate animation
+            const blob = await this.encoder.generateAnimation(
+                imageElements,
+                format,
+                fps,
+                loop,
+                (progress, message) => {
+                    this.setStatus(message, 'info');
+                }
+            );
+
+            // Create download link
+            await this.downloadAnimation(blob, format);
+            this.setStatus(`${format.toUpperCase()} animation created! Download started.`, 'success');
+
         } catch (error) {
+            console.error('Animation creation failed:', error);
             throw new Error(`Failed to create ${format.toUpperCase()}: ${error.message}`);
         }
     }
 
-    async createGIF(fps, loop) {
-        // TODO: Implement using gif.js or similar library
-        this.setStatus('GIF generation not yet implemented', 'error');
-        throw new Error('GIF generation will be implemented with gif.js');
+    async downloadAnimation(blob, format) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+        
+        link.href = url;
+        link.download = `animation_${timestamp}.${this.getFileExtension(format)}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     }
 
-    async createVideo(format, fps, loop) {
-        // TODO: Implement using ffmpeg.js
-        this.setStatus('Video generation not yet implemented', 'error');
-        throw new Error('Video generation will be implemented with ffmpeg.js');
+    getFileExtension(format) {
+        const extensions = {
+            'mp4': 'mp4',
+            'gif': 'gif',
+            'webm': 'webm'
+        };
+        return extensions[format.toLowerCase()] || format;
     }
 }
 
