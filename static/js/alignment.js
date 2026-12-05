@@ -202,15 +202,6 @@ class ImageAligner {
 
             console.log('[Alignment] Homography computed, warping image...');
 
-            // Compute content bounds from the homography transformation
-            const contentBounds = this.computeContentBoundsFromHomography(
-                homography,
-                tgtMat.cols,
-                tgtMat.rows,
-                refMat.cols,
-                refMat.rows
-            );
-
             // Warp image to align
             const aligned = this.warpImage(
                 tgtMat,
@@ -221,6 +212,28 @@ class ImageAligner {
 
             // Convert back to image
             const alignedImage = this.matToImage(aligned);
+            
+            // Compute content bounds from homography to get initial estimate
+            const initialBounds = this.computeContentBoundsFromHomography(
+                homography,
+                tgtMat.cols,
+                tgtMat.rows,
+                refMat.cols,
+                refMat.rows
+            );
+            
+            // Now scan the actual aligned image to find where black fill ends
+            const rotation = this.extractRotationFromHomography(homography);
+            const rotationRad = Math.abs(rotation) * (Math.PI / 180);
+            const maxDim = Math.max(tgtMat.cols, tgtMat.rows);
+            const minMargin = Math.ceil(maxDim * Math.tan(rotationRad) * 0.1);
+            const maxMargin = Math.ceil(maxDim * Math.tan(rotationRad) * 1.5);
+            
+            const contentBounds = this.findContentStartInWarpedImage(
+                alignedImage,
+                minMargin,
+                maxMargin
+            );
             
             // Store the content bounds on the image for later use
             alignedImage.contentBounds = contentBounds;
@@ -269,8 +282,107 @@ class ImageAligner {
     }
 
     /**
+     * Find where actual content starts by scanning for non-black pixels
+     * within a margin region. Much more accurate than fixed calculation.
+     */
+    findContentStartInWarpedImage(imageElement, minMargin, maxMargin) {
+        const canvas = document.createElement('canvas');
+        canvas.width = imageElement.width;
+        canvas.height = imageElement.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(imageElement, 0, 0);
+        
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        const width = canvas.width;
+        const height = canvas.height;
+        
+        // Helper to check if pixel is "black fill" (nearly pure black, fully opaque)
+        const isBlackFill = (index) => {
+            const r = data[index];
+            const g = data[index + 1];
+            const b = data[index + 2];
+            const a = data[index + 3];
+            // Black fill: pure black (R=G=B<30) and fully opaque
+            return a > 250 && r < 30 && g < 30 && b < 30;
+        };
+        
+        // Scan inward from edges to find where black fill ends
+        // Top
+        let contentMinY = minMargin;
+        for (let y = minMargin; y < Math.min(maxMargin, height); y++) {
+            let rowHasContent = false;
+            for (let x = 0; x < width; x++) {
+                if (!isBlackFill((y * width + x) * 4)) {
+                    rowHasContent = true;
+                    break;
+                }
+            }
+            if (rowHasContent) {
+                contentMinY = y;
+                break;
+            }
+        }
+        
+        // Bottom
+        let contentMaxY = height - minMargin;
+        for (let y = height - 1 - minMargin; y >= Math.max(0, height - maxMargin); y--) {
+            let rowHasContent = false;
+            for (let x = 0; x < width; x++) {
+                if (!isBlackFill((y * width + x) * 4)) {
+                    rowHasContent = true;
+                    break;
+                }
+            }
+            if (rowHasContent) {
+                contentMaxY = y;
+                break;
+            }
+        }
+        
+        // Left
+        let contentMinX = minMargin;
+        for (let x = minMargin; x < Math.min(maxMargin, width); x++) {
+            let colHasContent = false;
+            for (let y = 0; y < height; y++) {
+                if (!isBlackFill((y * width + x) * 4)) {
+                    colHasContent = true;
+                    break;
+                }
+            }
+            if (colHasContent) {
+                contentMinX = x;
+                break;
+            }
+        }
+        
+        // Right
+        let contentMaxX = width - minMargin;
+        for (let x = width - 1 - minMargin; x >= Math.max(0, width - maxMargin); x--) {
+            let colHasContent = false;
+            for (let y = 0; y < height; y++) {
+                if (!isBlackFill((y * width + x) * 4)) {
+                    colHasContent = true;
+                    break;
+                }
+            }
+            if (colHasContent) {
+                contentMaxX = x;
+                break;
+            }
+        }
+        
+        return {
+            x: contentMinX,
+            y: contentMinY,
+            width: contentMaxX - contentMinX,
+            height: contentMaxY - contentMinY
+        };
+    }
+
+    /**
      * Compute content bounds based on homography transformation
-     * Uses corner transformation to find valid content area
+     * Uses corner transformation and black fill detection to find valid content area
      */
     computeContentBoundsFromHomography(homography, targetWidth, targetHeight, refWidth, refHeight) {
         // Get the 4 corners of the target image
@@ -310,23 +422,19 @@ class ImageAligner {
         const rotation = this.extractRotationFromHomography(homography);
         console.log(`[Crop] Homography rotation: ${rotation.toFixed(2)}°`);
         
-        // The perspective warp creates triangular black regions at corners.
-        // Calculate the margin needed to remove them based on rotation and image size.
+        // Use rotation to estimate the search range for black fill
         const rotationRad = Math.abs(rotation) * (Math.PI / 180);
-        
-        // For a rotated rectangle in a fixed frame, the black triangle size is approximately:
-        // margin ≈ max(width, height) * tan(|rotation|/2)
-        // But since we're dealing with both rotation and perspective, use a larger factor
         const maxDim = Math.max(targetWidth, targetHeight);
-        const margin = Math.ceil(maxDim * Math.tan(rotationRad) * 0.7);
+        const minMargin = Math.ceil(maxDim * Math.tan(rotationRad) * 0.3);  // Start search here
+        const maxMargin = Math.ceil(maxDim * Math.tan(rotationRad) * 1.2);  // Search up to here
         
-        console.log(`[Crop] Calculated margin: ${margin}px (maxDim: ${maxDim}, tan factor: ${Math.tan(rotationRad).toFixed(4)})`);
+        console.log(`[Crop] Calculated search range: ${minMargin}px to ${maxMargin}px`);
         
-        // Apply margin inward from the transformed bounds
-        minX = Math.max(0, Math.floor(minX) + margin);
-        minY = Math.max(0, Math.floor(minY) + margin);
-        maxX = Math.min(refWidth, Math.ceil(maxX) - margin);
-        maxY = Math.min(refHeight, Math.ceil(maxY) - margin);
+        // Clamp to valid image bounds first
+        minX = Math.max(0, Math.floor(minX));
+        minY = Math.max(0, Math.floor(minY));
+        maxX = Math.min(refWidth, Math.ceil(maxX));
+        maxY = Math.min(refHeight, Math.ceil(maxY));
         
         const bounds = {
             x: minX,
@@ -335,7 +443,7 @@ class ImageAligner {
             height: maxY - minY
         };
         
-        console.log(`[Crop] Homography bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y}), raw was (${Math.floor(minX - margin)}, ${Math.floor(minY - margin)}) to (${Math.ceil(maxX + margin)}, ${Math.ceil(maxY + margin)})`);
+        console.log(`[Crop] Homography bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y})`);
         
         return bounds;
     }
