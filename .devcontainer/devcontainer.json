@@ -1,0 +1,30 @@
+{
+    "name": "Alignalizer",
+    "build": {
+        "dockerfile": "Dockerfile",
+        "context": ".."
+    },
+    "features": {
+        "ghcr.io/devcontainers/features/github-cli:1": {}
+    },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-python.python",
+                "ms-python.vscode-pylance"
+            ],
+            "settings": {
+                "python.defaultInterpreterPath": "/usr/local/bin/python",
+                "python.linting.enabled": true,
+                "python.linting.pylintEnabled": true
+            }
+        }
+    },
+    "mounts": [
+        "source=${localEnv:HOME}/.ssh,target=/root/.ssh,type=bind,consistency=cached",
+        "source=${localEnv:HOME}${localEnv:USERPROFILE}/.agents/skills/grilling,target=/root/.agents/skills/grilling,type=bind,consistency=cached"
+    ],
+    "remoteUser": "root",
+    "forwardPorts": [],
+    "postCreateCommand": "echo 'Dev container ready! Run: python alignalizer.py'"
+}
