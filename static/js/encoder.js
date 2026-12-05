@@ -48,7 +48,7 @@ class AnimationEncoder {
 
             console.log('[Encoder] Loading FFmpeg WASM...');
             await ffmpeg.load({
-                coreURL: '/static/lib/ffmpeg-core.wasm'
+                coreURL: new URL('/static/lib/ffmpeg-core.wasm', window.location.origin).href
             });
 
             this.ffmpeg = ffmpeg;
