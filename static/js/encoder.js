@@ -11,19 +11,25 @@ class AnimationEncoder {
     }
 
     async checkFFmpegReady() {
-        // Wait for FFmpeg to load
-        const { FFmpeg, fetchFile } = FFmpeg;
-        
-        if (!FFmpeg || !fetchFile) {
+        // Check if FFmpeg global is available
+        if (typeof FFmpeg === 'undefined') {
             console.warn('FFmpeg not yet loaded, will retry...');
             setTimeout(() => this.checkFFmpegReady(), 500);
             return;
         }
 
-        this.FFmpeg = FFmpeg;
+        const { FFmpeg: FFmpegClass, fetchFile } = FFmpeg;
+        
+        if (!FFmpegClass || !fetchFile) {
+            console.warn('FFmpeg not yet loaded, will retry...');
+            setTimeout(() => this.checkFFmpegReady(), 500);
+            return;
+        }
+
+        this.FFmpeg = FFmpegClass;
         this.fetchFile = fetchFile;
         
-        const ffmpeg = new FFmpeg.FFmpeg();
+        const ffmpeg = new this.FFmpeg.FFmpeg();
         
         ffmpeg.on('log', ({ type, message }) => {
             if (type === 'error') {
