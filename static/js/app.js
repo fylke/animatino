@@ -242,14 +242,15 @@ class Animatino {
     }
 
     async cropToLargestBounds(images) {
-        // Find the largest bounding box that contains content in all images
+        // Find the intersection of content bounds from all aligned images
         let commonBounds = null;
 
         for (const img of images) {
-            const bounds = this.aligner.findLargestContentBounds(img.element);
+            // Use the bounds computed from homography if available
+            let bounds = img.element.contentBounds;
             
-            if (bounds === null) {
-                console.warn('Image has no content, skipping crop calculation');
+            if (!bounds) {
+                console.warn('No homography bounds available, skipping crop');
                 continue;
             }
 

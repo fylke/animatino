@@ -202,6 +202,15 @@ class ImageAligner {
 
             console.log('[Alignment] Homography computed, warping image...');
 
+            // Compute content bounds from the homography transformation
+            const contentBounds = this.computeContentBoundsFromHomography(
+                homography,
+                tgtMat.cols,
+                tgtMat.rows,
+                refMat.cols,
+                refMat.rows
+            );
+
             // Warp image to align
             const aligned = this.warpImage(
                 tgtMat,
@@ -212,6 +221,9 @@ class ImageAligner {
 
             // Convert back to image
             const alignedImage = this.matToImage(aligned);
+            
+            // Store the content bounds on the image for later use
+            alignedImage.contentBounds = contentBounds;
 
             // Cleanup
             refMat.delete();
@@ -232,10 +244,60 @@ class ImageAligner {
     }
 
     /**
-     * Find the largest bounding rectangle without black borders
-     * Returns { x, y, width, height } or null if no valid content
+     * Compute content bounds based on homography transformation
+     * Maps the corners of the target image through the warping to find valid content area
      */
-    findLargestContentBounds(imageElement) {
+    computeContentBoundsFromHomography(homography, targetWidth, targetHeight, refWidth, refHeight) {
+        // Get the 4 corners of the target image
+        const corners = [
+            [0, 0],
+            [targetWidth, 0],
+            [targetWidth, targetHeight],
+            [0, targetHeight]
+        ];
+
+        // Create matrices for homography transformation
+        const srcCorners = cv.matFromArray(4, 1, cv.CV_32FC2, corners.flat());
+        const dstCorners = new cv.Mat();
+        
+        // Transform corners using homography
+        cv.perspectiveTransform(srcCorners, dstCorners, homography);
+        
+        const transformedCorners = dstCorners.data32F;
+        
+        // Find bounding box of transformed corners
+        let minX = refWidth, minY = refHeight;
+        let maxX = 0, maxY = 0;
+        
+        for (let i = 0; i < transformedCorners.length; i += 2) {
+            const x = transformedCorners[i];
+            const y = transformedCorners[i + 1];
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+        }
+        
+        srcCorners.delete();
+        dstCorners.delete();
+        
+        // Clamp to valid image bounds
+        minX = Math.max(0, Math.floor(minX));
+        minY = Math.max(0, Math.floor(minY));
+        maxX = Math.min(refWidth, Math.ceil(maxX));
+        maxY = Math.min(refHeight, Math.ceil(maxY));
+        
+        const bounds = {
+            x: minX,
+            y: minY,
+            width: maxX - minX,
+            height: maxY - minY
+        };
+        
+        console.log(`[Crop] Homography bounds: ${bounds.width}x${bounds.height} at (${bounds.x}, ${bounds.y})`);
+        
+        return bounds;
+    }
         const canvas = document.createElement('canvas');
         canvas.width = imageElement.width;
         canvas.height = imageElement.height;
