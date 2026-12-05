@@ -63,6 +63,7 @@ class ImageAligner {
 
         orb.detectAndCompute(grayMat, new cv.Mat(), keypoints, descriptors);
 
+        console.log(`[Alignment] Detected ${keypoints.size()} features`);
         return { keypoints, descriptors };
     }
 
@@ -83,7 +84,9 @@ class ImageAligner {
 
         // Keep top 15% of matches
         const keepCount = Math.max(10, Math.floor(sortedMatches.length * 0.15));
-        return sortedMatches.slice(0, keepCount);
+        const keptMatches = sortedMatches.slice(0, keepCount);
+        console.log(`[Alignment] Found ${sortedMatches.length} total matches, keeping top ${keepCount}`);
+        return keptMatches;
     }
 
     /**
@@ -152,9 +155,13 @@ class ImageAligner {
         }
 
         try {
+            console.log('[Alignment] Starting alignment...');
+            
             // Convert images to OpenCV matrices
             const refMat = this.imageToMat(referenceElement);
             const tgtMat = this.imageToMat(targetElement);
+
+            console.log(`[Alignment] Reference: ${refMat.rows}x${refMat.cols}, Target: ${tgtMat.rows}x${tgtMat.cols}`);
 
             // Convert to grayscale for feature detection
             const refGray = this.toGrayscale(refMat);
@@ -171,8 +178,11 @@ class ImageAligner {
             );
 
             if (matches.length < 4) {
-                console.warn(`Only ${matches.length} matches found, alignment may fail`);
+                console.warn(`[Alignment] FAILED: Only ${matches.length} matches found (need at least 4)`);
+                return null;
             }
+
+            console.log(`[Alignment] Found ${matches.length} matches, computing homography...`);
 
             // Extract point coordinates
             const { points1, points2 } = this.extractMatchPoints(
@@ -185,9 +195,11 @@ class ImageAligner {
             const homography = this.findHomography(points1, points2);
 
             if (!homography) {
-                console.warn('Could not compute homography, returning unaligned image');
-                return this.matToImage(tgtMat);
+                console.warn('[Alignment] FAILED: Could not compute homography');
+                return null;
             }
+
+            console.log('[Alignment] Homography computed, warping image...');
 
             // Warp image to align
             const aligned = this.warpImage(
